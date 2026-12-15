@@ -849,21 +849,22 @@
       document.getElementById("xbm-folder-picker")?.remove();
       const overlay = document.createElement("div");
       overlay.id = "xbm-folder-picker";
-      overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#0009;display:grid;place-items:center;padding:16px;font:14px system-ui,sans-serif";
+      overlay.className = "xbm-folder-overlay";
       const names = getFolderNames();
       overlay.innerHTML = `
-        <section role="dialog" aria-modal="true" aria-labelledby="xbm-folder-title" style="background:#fff;color:#111;border-radius:14px;padding:22px;width:min(380px,100%);box-shadow:0 12px 40px #0005">
-          <h2 id="xbm-folder-title" style="margin:0 0 8px">Bookmark saved</h2>
-          <p style="margin:0 0 16px;color:#555">Choose a folder for this bookmark.</p>
-          <label style="display:block;margin-bottom:8px">Existing folder</label>
-          <select id="xbm-folder-choice" style="box-sizing:border-box;width:100%;padding:10px;margin-bottom:14px">
+        <section class="xbm-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="xbm-folder-title">
+          <div class="xbm-folder-sparkle" aria-hidden="true">✦</div>
+          <h2 id="xbm-folder-title">Bookmark saved!</h2>
+          <p>Give this lovely find a home?</p>
+          <label for="xbm-folder-choice">Pick a folder</label>
+          <select id="xbm-folder-choice">
             <option value="">No folder</option>
             ${names.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("")}
           </select>
-          <label for="xbm-new-folder" style="display:block;margin-bottom:8px">Or create a folder</label>
-          <input id="xbm-new-folder" type="text" maxlength="40" placeholder="e.g. Read later" style="box-sizing:border-box;width:100%;padding:10px">
-          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px">
-            <button type="button" id="xbm-folder-dismiss">Not now</button>
+          <label for="xbm-new-folder">Or make a new one</label>
+          <input id="xbm-new-folder" type="text" maxlength="40" placeholder="e.g. Read later">
+          <div class="xbm-folder-actions">
+            <button type="button" id="xbm-folder-dismiss">Maybe later</button>
             <button type="button" id="xbm-folder-save">Save folder</button>
           </div>
         </section>`;
@@ -900,124 +901,73 @@
     }
 
     function bindNativeBookmarkClickCapture() {
-      let lastTweetContext = null;
-      let lastTweetContextAt = 0;
-      const isElement = (node) => node?.nodeType === 1;
       const getTweetId = (tweetEl) => {
         const status = tweetEl?.querySelector?.('a[href*="/status/"]');
         return status?.getAttribute("href")?.match(/\/status\/(\d+)/)?.[1] || null;
       };
-      const isTweetContainer = (node) =>
-        isElement(node) &&
-        (node.matches('[data-testid="tweet"]') ||
-          (node.tagName === "ARTICLE" && Boolean(getTweetId(node))));
 
       window.addEventListener("click", (event) => {
-        // Avoid `instanceof Element` here: Firefox isolated-world wrappers
-        // can make page DOM elements fail that check even though they are
-        // valid elements. nodeType works across the content/page boundary.
         const path = event.composedPath?.() || [];
         if (!path.length) {
           for (let node = event.target; node; node = node.parentElement) path.push(node);
         }
-        const clickedTweet = path.find(isTweetContainer);
-        if (clickedTweet) {
-          const id = getTweetId(clickedTweet);
-          if (id) {
-            lastTweetContext = { id, element: clickedTweet };
-            lastTweetContextAt = Date.now();
-          }
-        }
-
+        const isElement = (node) => node?.nodeType === 1;
         const clickNodes = path.filter(isElement);
-        const tweetContext = clickedTweet ||
-          (Date.now() - lastTweetContextAt < 8000 ? lastTweetContext?.element : null);
-        if (!targetIsExtension(path)) {
-          console.debug("[XBM] Native page click trace:", {
-            inTweet: Boolean(tweetContext),
-            target: event.target?.nodeName || null,
-            path: clickNodes
-            .slice(0, 10)
-            .map((node) => ({
-              tag: node.tagName?.toLowerCase(),
-              testId: node.getAttribute("data-testid"),
-              role: node.getAttribute("role"),
-              ariaLabel: node.getAttribute("aria-label"),
-              title: node.getAttribute("title"),
-              text: (node.innerText || node.textContent || "").trim().slice(0, 80),
-            })),
-          });
-        }
-        const target = clickNodes.find((node) =>
-          node.matches(
-            '[data-testid*="bookmark" i], [aria-label*="bookmark" i], [title*="bookmark" i], [role="menuitem"]'
-          )
+        const button = clickNodes.find((node) =>
+          node.matches('[data-testid="bookmark"], button[aria-label*="Bookmark" i]')
         );
-        if (!target || target.closest("#x-bookmarks-manager-root")) return;
+        if (!button || button.closest("#x-bookmarks-manager-root")) return;
 
-        const testId = (target.getAttribute("data-testid") || "").toLowerCase();
-        const label = [
-          target.getAttribute("aria-label"),
-          target.getAttribute("title"),
-          target.innerText,
-          target.textContent,
-        ].filter(Boolean).join(" ").trim().toLowerCase();
+        const testId = (button.getAttribute("data-testid") || "").toLowerCase();
+        const label = (button.getAttribute("aria-label") || "").toLowerCase();
         if (
-          /unbookmark|remove.?bookmark|saved/.test(testId) ||
+          /unbookmark|remove.?bookmark/.test(testId) ||
           /remove bookmark|remove from bookmarks|unsave/.test(label)
         ) return;
 
-        const appearsToSave = /bookmark|save to bookmarks|add to bookmarks/.test(
-          `${testId} ${label}`
-        );
-        if (!appearsToSave) return;
-
-        const tweetEl = target.closest('[data-testid="tweet"], article') ||
-          (Date.now() - lastTweetContextAt < 8000 ? lastTweetContext?.element : null);
-        const tweetId = getTweetId(tweetEl) ||
-          (Date.now() - lastTweetContextAt < 8000 ? lastTweetContext?.id : null);
+        const tweetEl = button.closest('[data-testid="tweet"], article');
+        const tweetId = getTweetId(tweetEl);
         if (!tweetId) return;
 
-        const authorLink = [...tweetEl.querySelectorAll('a[href^="/"]')]
-          .find((link) => /^\/[^/]+$/.test(link.getAttribute("href") || ""));
-        const text = tweetEl.querySelector('[data-testid="tweetText"]')?.innerText || "";
-        const media = [...tweetEl.querySelectorAll('img[src*="pbs.twimg.com/media/"]')]
-          .map((image) => ({
-            type: "photo",
-            url: image.src,
-            previewUrl: image.src,
-            videoUrl: null,
-          }));
-        const tweet = {
-          id: tweetId,
-          url: status.href,
-          text,
-          createdAt: tweetEl.querySelector("time")?.dateTime || null,
-          author: {
-            name: authorLink?.innerText || "",
-            screenName: authorLink?.getAttribute("href")?.slice(1) || "",
-            avatarUrl: "",
-            verified: false,
-          },
-          media,
+        let attempts = 0;
+        const confirmSaved = () => {
+          attempts++;
+          const currentStatus = document.querySelector(`a[href*="/status/${tweetId}"]`);
+          const currentTweet = currentStatus?.closest('[data-testid="tweet"], article') ||
+            (tweetEl.isConnected ? tweetEl : null);
+          const isSaved = currentTweet?.querySelector(
+            '[data-testid="unbookmark"], [data-testid="removeBookmark"], button[aria-label*="Remove bookmark" i]'
+          );
+          if (isSaved) {
+            const status = currentTweet.querySelector(`a[href*="/status/${tweetId}"]`);
+            const authorLink = [...currentTweet.querySelectorAll('a[href^="/"]')]
+              .find((link) => /^\/[^/]+$/.test(link.getAttribute("href") || ""));
+            const tweet = {
+              id: tweetId,
+              url: status ? new URL(status.href, window.location.href).href : `https://x.com/i/status/${tweetId}`,
+              text: currentTweet.querySelector('[data-testid="tweetText"]')?.innerText || "",
+              createdAt: currentTweet.querySelector("time")?.dateTime || null,
+              author: {
+                name: authorLink?.innerText || "",
+                screenName: authorLink?.getAttribute("href")?.slice(1) || "",
+                avatarUrl: "",
+                verified: false,
+              },
+              media: [...currentTweet.querySelectorAll('img[src*="pbs.twimg.com/media/"]')]
+                .map((image) => ({
+                  type: "photo",
+                  url: image.src,
+                  previewUrl: image.src,
+                  videoUrl: null,
+                })),
+            };
+            openSavedBookmarkFolderPicker(tweetId, tweet);
+          } else if (attempts < 12) {
+            setTimeout(confirmSaved, 250);
+          }
         };
-
-        console.log("[XBM] Native bookmark click detected:", {
-          tweetId,
-          matchedBy: testId.includes("bookmark") ? "testid" : "label/menu",
-        });
-        // X confirms the click asynchronously; give its save action a moment
-        // to complete, then offer folder assignment directly from the page.
-        setTimeout(() => {
-          openSavedBookmarkFolderPicker(tweetId, tweet);
-        }, 500);
+        setTimeout(confirmSaved, 250);
       }, true);
-
-      function targetIsExtension(path) {
-        return path.some((node) =>
-          isElement(node) && node.id === "x-bookmarks-manager-root"
-        );
-      }
     }
 
     function updateLoadingUI() {
@@ -1623,8 +1573,6 @@
 
     async function init() {
       console.log("[XBM] Initialization started");
-      bindNativeBookmarkClickCapture();
-      console.log("[XBM] Native bookmark click capture installed");
       console.log("[XBM] Browser API:", {
         browser: typeof globalThis.browser,
         chrome: typeof globalThis.chrome,
@@ -1717,6 +1665,8 @@
         console.log("[XBM] Injecting page hooks on bookmark page");
         injectScript();
       } else {
+        console.log("[XBM] Installing bookmark-button confirmation outside bookmark page");
+        bindNativeBookmarkClickCapture();
         console.log("[XBM] Skipping page network hooks outside bookmark page");
       }
 
