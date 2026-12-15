@@ -1,0 +1,69 @@
+
+{
+  "manifest_version": 3,
+  "name": "X Bookmarks Manager",
+  "version": "1.4.0",
+  "description": "Manage and export your X bookmarks",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "x-bookmark-manager@example.com",
+      "strict_min_version": "128.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/i/history*",
+        "https://x.com/i/bookmarks*",
+        "https://twitter.com/i/history*",
+        "https://twitter.com/i/bookmarks*"
+      ],
+      "js": [
+        "content/inject.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "content/parser.js",
+        "content/archive.js",
+        "content/content.js"
+      ],
+      "css": [
+        "content/styles.css"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["content/inject.js"],
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ]
+    }
+  ]
+}
