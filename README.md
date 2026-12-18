@@ -4,67 +4,64 @@
 
 # X Bookmarks Manager
 
-**A free Chrome extension that turns your X (Twitter) bookmarks into a modern masonry view.**
+**Browse, search, archive, and export your X bookmarks in your browser.**
 
-Search, filter by author, export to JSON, and auto-load all pages — all in one clean interface.
+Turn X's bookmarks page into a searchable masonry view, load older bookmarks, and keep a local archive you can export as JSON.
 
-**English** · [Türkçe](README.tr.md)
-
-[Installation](#-installation) · [Features](#-features) · [Privacy](#-privacy)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Manifest V3](https://img.shields.io/badge/Manifest-V3-1d9bf0.svg)](manifest.json)
 
 </div>
 
----
+## Get started
 
-## ⬇️ Installation
+The extension is not currently listed in a browser extension store, so install it manually:
 
-> The extension is not on the Chrome Web Store yet; you can install it easily with the steps below.
+1. Download this repository using **Code → Download ZIP**, then extract it. Or clone it:
+   ```bash
+   git clone https://github.com/cikeyz/x-bookmark-manager.git
+   ```
+2. Open `chrome://extensions` in Chrome or a Chromium-based browser such as Edge or Brave.
+3. Turn on **Developer mode**, choose **Load unpacked**, and select the extracted folder containing `manifest.json`.
+4. Sign in to X, then open [x.com/i/bookmarks](https://x.com/i/bookmarks). Refresh the tab if it was already open.
 
-1. **Download:** Click the green **`Code`** button at the top of this page → **Download ZIP** and extract it on your computer.
-   _(or: `git clone https://github.com/sarisen/x-bookmark-manager.git`)_
-2. Open **`chrome://extensions`** in Chrome's address bar.
-3. Enable **Developer mode** from the top right.
-4. Click **Load unpacked** and select the extracted **`x-bookmark-manager`** folder.
-5. Open [x.com/i/bookmarks](https://x.com/i/bookmarks) — the new interface is ready! 🎉
+The custom bookmarks view loads automatically. The extension also supports X's [History page](https://x.com/i/history).
 
-## ✨ Features
+## Using the extension
 
-- 🧱 **Masonry grid** — bookmarks grouped into cards by month
-- 🔍 **Search** and an **Authors** tab for quick filtering
-- ⏬ **Load All** — automatically fetches every page with a configurable delay (default 3s)
-- 🗑️ **Remove bookmark** — directly from the card
-- 📤 **Export to JSON** — your data stays entirely with you
-- 🗓️ **Date ranges** — export the last 7 or 30 days, a custom date range, or the full archive by tweet date
-- 💾 **Local archive** — fetched bookmarks survive browser restarts
-- ⚙️ **Settings** — wait time between pages (1–60s)
+- **Browse and search:** Search bookmarks and switch to the Authors tab to find posts by author.
+- **Filter and sort:** Choose All, 7 days, 30 days, or a custom date range. Change the sort direction to view older or newer posts first.
+- **Load older bookmarks:** Choose **Load All** from the header menu. Loading is paced to reduce rapid requests to X; change the delay in Settings. You can stop loading at any time, and already loaded bookmarks remain available.
+- **Show more cards:** The view renders bookmarks in batches. Choose **Show more** to display the next batch.
+- **Export:** Choose an export range from the header menu to download bookmarks as JSON.
+- **Remove a bookmark:** Use the remove control on a card to remove that bookmark from your X account.
+- **Change settings:** Open the gear menu in the extension view to adjust the loading delay and appearance.
 
-## ⚙️ Settings
+## Your archive and privacy
 
-**Right-click the extension icon → Options**, or use the **gear icon** on the bookmarks page.
+The archive is stored locally in your browser using IndexedDB. It is not synced between browsers or sent to an X Bookmarks Manager server. The extension interacts with X while you use X, and X may limit requests or change its website at any time.
 
-## JSON output
+The JSON export includes `bookmarkedAt` and `lastSeenAt`. `bookmarkedAt` is when this extension first observed the bookmark; it may not be the original date you bookmarked the post.
 
-Each record includes `bookmarkedAt` and `lastSeenAt` alongside the tweet data.
-`bookmarkedAt` is the first time the extension observed the bookmark and can drive weekly or monthly processing.
+## Troubleshooting
 
-## 🔒 Privacy
+- Make sure you are signed in to X and can open the native Bookmarks page.
+- After installing or reloading the extension, refresh the X tab.
+- If loading stops or some bookmarks are missing, wait and try again later; X can rate-limit requests.
+- If the extension stops working after an X website update, please open an issue with the browser and the page where the problem occurred. Do not include private bookmarks or account information.
 
-All data is processed **only in your browser**; nothing is sent to any external server and no analytics/telemetry is used. Details: [PRIVACY.md](PRIVACY.md)
+## Development
 
-## 🧩 Project structure
+Requirements: Node.js.
 
-```
-├── manifest.json
-├── content/
-│   ├── content.js    # UI
-│   ├── inject.js     # X API capture
-│   ├── parser.js
-│   └── styles.css
-├── options/          # Settings page
-├── icons/            # Extension icons
-└── assets/           # Promotional images
+```bash
+npm test
+npm run check
 ```
 
-## 📄 License
+After changing extension files, reload it from `chrome://extensions` and refresh the X tab.
 
-MIT
+## About this fork
+
+This project is a maintained fork of [`sarisen/x-bookmark-manager`](https://github.com/sarisen/x-bookmark-manager). It builds on the original bookmark viewer with an English interface, History page support, dark mode, and improvements for loading and managing larger archives.
+
+Released under the [MIT License](LICENSE).

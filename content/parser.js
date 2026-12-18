@@ -17,14 +17,31 @@
     };
   }
 
-  function parseMedia(legacy, extendedEntities) {
-    const entities = extendedEntities?.media || legacy?.entities?.media || [];
+  function parseMedia(legacy, extendedEntities, details, mediaEntities2) {
+    const entities =
+      mediaEntities2?.length
+        ? mediaEntities2
+        : extendedEntities?.media ||
+          details?.extended_entities?.media ||
+          details?.entities?.media ||
+          legacy?.extended_entities?.media ||
+          legacy?.entities?.media ||
+          [];
     return entities.map((m) => ({
       type: m.type || "photo",
-      url: m.media_url_https || m.url || "",
-      previewUrl: m.media_url_https || "",
+      url: m.media_url_https || m.url || m.expanded_url || "",
+      previewUrl: m.media_url_https || m.media_url || m.preview_image_url || "",
       videoUrl: m.video_info?.variants?.find((v) => v.content_type === "video/mp4")?.url || null,
     }));
+  }
+
+  function toIsoDate(value) {
+    if (value == null || value === "") return null;
+    const isEpochMillis =
+      typeof value === "number" ||
+      (typeof value === "string" && /^\d{13}$/.test(value));
+    const date = isEpochMillis ? new Date(Number(value)) : new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
   }
 
   function parseTweetResult(result) {
@@ -39,8 +56,15 @@
     if (!tweet || tweet.__typename === "TweetTombstone") return null;
 
     const legacy = tweet.legacy || tweet;
+    const details = tweet.details || {};
     const noteTweet = tweet.note_tweet?.note_tweet_results?.result;
-    const text = noteTweet?.text || legacy.full_text || legacy.text || "";
+    const text =
+      noteTweet?.text ||
+      details.full_text ||
+      legacy.full_text ||
+      legacy.text ||
+      tweet.text ||
+      "";
 
     const userResult =
       tweet.core?.user_results?.result ||
@@ -65,9 +89,19 @@
       id,
       url: screenName ? `https://x.com/${screenName}/status/${id}` : `https://x.com/i/status/${id}`,
       text,
-      createdAt: legacy.created_at ? new Date(legacy.created_at).toISOString() : null,
+      createdAt: toIsoDate(
+        details.created_at_ms ??
+          legacy.created_at ??
+          tweet.created_at ??
+          tweet.createdAt
+      ),
       author,
-      media: parseMedia(legacy, tweet.extended_entities),
+      media: parseMedia(
+        legacy,
+        tweet.extended_entities,
+        details,
+        tweet.media_entities2
+      ),
       metrics: {
         likes: legacy.favorite_count ?? 0,
         retweets: legacy.retweet_count ?? 0,
@@ -85,7 +119,8 @@
     if (!Array.isArray(instructions)) return tweets;
 
     for (const instruction of instructions) {
-      if (instruction.type === "TimelineAddEntries" && instruction.entries) {
+      const instructionType = instruction.type || instruction.__typename;
+      if (instructionType === "TimelineAddEntries" && instruction.entries) {
         for (const entry of instruction.entries) {
           const item =
             entry.content?.itemContent?.tweet_results?.result ||
@@ -97,7 +132,7 @@
         }
       }
 
-      if (instruction.type === "TimelineReplaceEntry" && instruction.entry) {
+      if (instructionType === "TimelineReplaceEntry" && instruction.entry) {
         const item =
           instruction.entry.content?.itemContent?.tweet_results?.result;
         const parsed = parseTweetResult(item);
@@ -117,11 +152,13 @@
       const entries = instruction.entries || [];
       for (const entry of entries) {
         const content = entry.content || {};
+        const cursorType = content.cursorType || content.cursor_type;
+        const entryId = entry.entryId || entry.entry_id;
         const isBottom =
-          content.cursorType === "Bottom" ||
-          (content.entryType === "TimelineTimelineCursor" &&
-            content.cursorType === "Bottom") ||
-          String(entry.entryId || "").startsWith("cursor-bottom");
+          cursorType === "Bottom" ||
+          ((content.entryType || content.entry_type) === "TimelineTimelineCursor" &&
+            cursorType === "Bottom") ||
+          String(entryId || "").startsWith("cursor-bottom");
 
         if (isBottom && content.value) {
           bottomCursor = content.value;
@@ -136,6 +173,8 @@
     if (!payload) return { tweets: [], cursor: null };
 
     const paths = [
+      payload?.data?.favorites_by_time_timeline_v2?.timeline?.instructions,
+      payload?.data?.bookmark_timeline?.timeline?.instructions,
       payload?.data?.bookmark_timeline_v2?.timeline?.instructions,
       payload?.data?.bookmark_search_timeline?.timeline?.instructions,
       payload?.data?.bookmarks?.timeline?.instructions,
